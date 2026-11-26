@@ -1,49 +1,45 @@
 import 'package:flutter/material.dart';
-import 'theme.dart';
-import 'sections/hero_section.dart';
-import 'sections/about_section.dart';
-import 'sections/tech_section.dart';
-import 'sections/stats_section.dart';
-import 'sections/projects_section.dart';
 
-void main() {
-  runApp(const PortfolioApp());
-}
+import 'sections/contact.dart';
+import 'sections/hero.dart';
+import 'sections/sections.dart';
+import 'theme.dart';
+import 'widgets/ui.dart';
+
+void main() => runApp(const PortfolioApp());
 
 class PortfolioApp extends StatelessWidget {
   const PortfolioApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Moiz Rao | Portfolio',
-      debugShowCheckedModeBanner: false,
-      theme: appTheme,
-      home: const PortfolioHome(),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Moiz Rao | Flutter Developer',
+    debugShowCheckedModeBanner: false,
+    theme: appTheme,
+    home: const PortfolioHome(),
+  );
 }
 
 class PortfolioHome extends StatelessWidget {
   const PortfolioHome({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: const SingleChildScrollView(
-        physics: BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            HeroSection(),
-            TechSection(),
-            StatsSection(),
-            ProjectsSection(),
-            AboutSection(),
-          ],
-        ),
+  Widget build(BuildContext context) => Scaffold(
+    body: SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HeroSection(key: sections['Home']),
+          const BuiltWith(),
+          Impact(key: sections['About']),
+          Services(key: sections['Services']),
+          Projects(key: sections['Projects']),
+          const Process(),
+          const Bento(),
+          Contact(key: sections['Contact']),
+          const Footer(),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
