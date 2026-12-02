@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../links.dart';
 import '../theme.dart';
+import '../widgets/service_art.dart';
 import '../widgets/ui.dart';
 
 const _tech = {
@@ -148,55 +148,22 @@ class Impact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final photo = Reveal(
-      child: SizedBox(
-        width: 300,
-        child: AspectRatio(
-          aspectRatio: 4 / 5,
-          child: Container(
-            color: AppColors.orange,
-            alignment: Alignment.bottomCenter,
-            child: Image.asset(
-              'assets/images/moiz_cutout.png',
-              semanticLabel: 'Moiz Rao',
-            ),
-          ),
-        ),
-      ),
-    );
-    final left = Column(
+    const left = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Heading('Shipped real apps', 'My impact through', 'shipped apps'),
-        const SizedBox(height: 56),
-        Padding(
-          padding: EdgeInsets.only(left: wide ? 64 : 0),
-          child: photo,
-        ),
+        Heading('Shipped real apps', 'My impact through', 'shipped apps'),
+        SizedBox(height: 56),
+        Reveal(child: _AppFan()),
       ],
     );
     final right = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 40),
-              child: Icon(Icons.emergency, size: 56, color: Color(0xFFC9C9C4)),
-            ),
-            const Reveal(
-              child: SizedBox(width: 150, child: ImageSlot(ratio: 4 / 5)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 40),
         Reveal(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 340),
             child: Text(
-              "HI, I'M MOIZ, A FLUTTER AND FULL-STACK DEVELOPER WHO LOVES BUILDING MODERN, SCALABLE AND RESPONSIVE APPS.",
+              "HI, I'M MOIZ, A SOFTWARE ENGINEER WHO BUILDS MODERN, SCALABLE FLUTTER APPS AND WORKS WITH ADVANCED AI TOOLS TO DELIVER THEM FASTER.",
               style: label(),
             ),
           ),
@@ -247,6 +214,110 @@ class Impact extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [left, const SizedBox(height: 56), right],
             ),
+    );
+  }
+}
+
+/// Four of Moiz's shipped apps, fanned out on the hero's orange. On hover the
+/// fan opens and each phone straightens.
+class _AppFan extends StatefulWidget {
+  const _AppFan();
+
+  @override
+  State<_AppFan> createState() => _AppFanState();
+}
+
+class _AppFanState extends State<_AppFan> {
+  bool _open = false;
+
+  static const _apps = [
+    ('Pandoo', 'pandoo1.jpeg'),
+    ('Build Up', 'buildup1.jpeg'),
+    ('SkillSwap', 'skillswap1.jpg'),
+    ('StudyMate', 'studymate1.jpeg'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final time = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 700);
+    return Semantics(
+      label: 'Screens from Pandoo, Build Up, SkillSwap and StudyMate',
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _open = true),
+        onExit: (_) => setState(() => _open = false),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExcludeSemantics(
+              child: AspectRatio(
+                aspectRatio: 16 / 11,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: RadialGradient(
+                      center: Alignment(-.6, -.8),
+                      radius: 1.4,
+                      colors: [
+                        Color(0xFFF2A27E),
+                        AppColors.orange,
+                        Color(0xFF9E3C15),
+                      ],
+                      stops: [0, .55, 1],
+                    ),
+                  ),
+                  child: ClipRect(
+                    child: FittedBox(
+                      child: SizedBox(
+                        width: 640,
+                        height: 440,
+                        child: Stack(
+                          children: [
+                            for (final (i, (_, shot)) in _apps.indexed)
+                              AnimatedPositioned(
+                                duration: time,
+                                curve: Curves.easeOutCubic,
+                                // Outer phones sit lower, so the fan arcs.
+                                left: 70 + i * (_open ? 130.0 : 115.0),
+                                top: (i == 0 || i == 3 ? 110 : 70) -
+                                    (_open ? 24 : 0),
+                                child: AnimatedRotation(
+                                  duration: time,
+                                  curve: Curves.easeOutCubic,
+                                  turns: _open ? 0 : (i - 1.5) * .02,
+                                  child: appPhone('assets/images/$shot', 0),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Wrap(
+                spacing: 24,
+                runSpacing: 8,
+                children: [
+                  for (final (name, _) in _apps)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Dot(),
+                        const SizedBox(width: 8),
+                        Text(name.toUpperCase(), style: label(size: 12)),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -316,6 +387,12 @@ const _services = [
     'Figma designs turned into faithful, reusable Flutter widgets.',
     ['Figma', 'Custom widgets', 'Animations'],
   ),
+  (
+    '005',
+    'AI-assisted development',
+    'Advanced AI tools speed up planning, coding, testing and reviews, so you get working builds sooner without cutting corners.',
+    ['AI coding tools', 'MCP', 'Automated tests', 'Rapid prototypes'],
+  ),
 ];
 
 class Services extends StatelessWidget {
@@ -335,16 +412,16 @@ class Services extends StatelessWidget {
           ),
         ),
         for (final (i, s) in _services.indexed)
-          Reveal(child: _Service(s, first: i == 0)),
+          Reveal(child: _Service(s, index: i)),
       ],
     ),
   );
 }
 
 class _Service extends StatefulWidget {
-  const _Service(this.s, {required this.first});
+  const _Service(this.s, {required this.index});
   final (String, String, String, List<String>) s;
-  final bool first;
+  final int index;
 
   @override
   State<_Service> createState() => _ServiceState();
@@ -370,10 +447,13 @@ class _ServiceState extends State<_Service> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 250),
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
           style: heavy(
             32,
-            color: widget.first || _hover ? AppColors.orange : AppColors.ink,
+            color: widget.index == 0 || _hover
+                ? AppColors.orange
+                : AppColors.ink,
           ).copyWith(height: 1.1),
           child: Text(title.toUpperCase()),
         ),
@@ -417,7 +497,10 @@ class _ServiceState extends State<_Service> {
                   const SizedBox(width: 40),
                   Expanded(child: copy),
                   const SizedBox(width: 40),
-                  const SizedBox(width: 360, child: ImageSlot()),
+                  SizedBox(
+                    width: 360,
+                    child: ServiceArt(widget.index, hover: _hover),
+                  ),
                 ],
               )
             : Column(
@@ -427,129 +510,9 @@ class _ServiceState extends State<_Service> {
                   const SizedBox(height: 16),
                   copy,
                   const SizedBox(height: 24),
-                  const ImageSlot(),
+                  ServiceArt(widget.index, hover: _hover),
                 ],
               ),
-      ),
-    );
-  }
-}
-
-class Projects extends StatelessWidget {
-  const Projects({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final a = _Work(
-      'SkillSwap',
-      'Product',
-      5 / 6,
-      onTap: () => open('$github/SkillSwap'),
-    );
-    const b = _Work('Build Up', 'Fitness', 4 / 5);
-    const c = _Work("The Holy Qur'an", 'Open source', 16 / 7);
-    const d = _Work('Figma Flutter MCP', 'Tool', 4 / 5);
-    final e = _Work(
-      'Next project',
-      'Coming soon',
-      1,
-      onTap: () => goTo(context, 'Contact'),
-    );
-    return Section(
-      top: 120,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Heading('Portfolio', 'My', 'projects.'),
-          const SizedBox(height: 56),
-          if (isWide(context)) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 6, child: a),
-                const Spacer(flex: 2),
-                const Expanded(flex: 4, child: b),
-              ],
-            ),
-            const SizedBox(height: 72),
-            c,
-            const SizedBox(height: 72),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Spacer(),
-                const Expanded(flex: 4, child: d),
-                const Spacer(flex: 2),
-                Expanded(
-                  flex: 5,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 140),
-                    child: e,
-                  ),
-                ),
-              ],
-            ),
-          ] else
-            for (final w in [a, b, c, d, e])
-              Padding(padding: const EdgeInsets.only(bottom: 40), child: w),
-          const SizedBox(height: 64),
-          EdgeButton('All projects on GitHub', onTap: () => open(github)),
-        ],
-      ),
-    );
-  }
-}
-
-/// Project card; only cards with somewhere to go are clickable.
-class _Work extends StatefulWidget {
-  const _Work(this.name, this.kind, this.ratio, {this.onTap});
-  final String name, kind;
-  final double ratio;
-  final VoidCallback? onTap;
-
-  @override
-  State<_Work> createState() => _WorkState();
-}
-
-class _WorkState extends State<_Work> {
-  var _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = AnimatedContainer(
-      duration: const Duration(milliseconds: 500),
-      curve: Curves.easeOutCubic,
-      transform: Matrix4.translationValues(0, _hover ? -6 : 0, 0),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          if (_hover)
-            const BoxShadow(
-              color: Color(0x14000000),
-              blurRadius: 48,
-              offset: Offset(0, 24),
-            ),
-        ],
-      ),
-      child: Column(
-        children: [
-          ImageSlot(text: widget.name, ratio: widget.ratio),
-          Caption(widget.name, widget.kind),
-        ],
-      ),
-    );
-    if (widget.onTap == null) return Reveal(child: card);
-    return Reveal(
-      child: Semantics(
-        button: true,
-        label: widget.name,
-        child: InkWell(
-          onTap: widget.onTap,
-          onHover: (v) => setState(() => _hover = v),
-          onFocusChange: (v) => setState(() => _hover = v),
-          child: card,
-        ),
       ),
     );
   }
@@ -559,66 +522,66 @@ const _steps = [
   (
     Icons.grid_view_rounded,
     'Plan',
-    'Screens, data and edge cases mapped out before the first line of code.',
+    'Screens, data and edge cases mapped out, with AI helping me explore options before the first line of code.',
+    ['User flows', 'Data model', 'Scope'],
   ),
   (
     Icons.draw_outlined,
     'Design to Flutter',
-    'Figma screens rebuilt as reusable, responsive widgets.',
+    'Figma screens rebuilt as reusable, responsive widgets, with AI tools handling the routine code.',
+    ['Widgets', 'Responsive', 'Animations'],
   ),
   (
     Icons.link_rounded,
     'Integrate',
     'Sign-in, database and APIs connected with clean state management.',
+    ['Auth', 'Database', 'APIs'],
   ),
   (
     Icons.rocket_launch_outlined,
     'Ship & improve',
     'Released, then refined from real feedback with clear updates along the way.',
+    ['Store release', 'Feedback', 'Updates'],
   ),
 ];
 
+/// Four steps on a timeline: a dot per step on one orange line, then the card.
 class Process extends StatelessWidget {
   const Process({super.key});
 
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final cards = [
-      for (final (i, (icon, title, text)) in _steps.indexed)
-        Padding(
-          padding: EdgeInsets.only(
-            top: wide && i.isOdd ? 48 : 0,
-            bottom: wide ? 0 : 20,
-          ),
-          child: Reveal(
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 330),
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
-              color: AppColors.night,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final steps = [
+      for (final (i, step) in _steps.indexed)
+        Reveal(
+          delay: Duration(milliseconds: 150 * i),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Icon(icon, color: AppColors.orange, size: 26),
-                  const SizedBox(height: 22),
-                  Text(
-                    title.toUpperCase(),
-                    style: label(
-                      size: 18,
-                      color: Colors.white,
-                    ).copyWith(fontWeight: FontWeight.w700, letterSpacing: 0),
-                  ),
-                  const SizedBox(height: 120),
-                  Text(
-                    text,
-                    style: body(
-                      size: 14,
-                      color: Colors.white.withValues(alpha: .72),
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: AppColors.orange,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.paper, width: 3),
                     ),
+                  ),
+                  // Page-coloured backing breaks the timeline around the label.
+                  Container(
+                    color: AppColors.paper,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text('STEP 0${i + 1}', style: label(size: 11)),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 20),
+              // Side by side, every card takes the row's full height.
+              if (wide) Expanded(child: _Step(i, step)) else _Step(i, step),
+            ],
           ),
         ),
     ];
@@ -634,18 +597,141 @@ class Process extends StatelessWidget {
           ),
           const SizedBox(height: 64),
           if (wide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Stack(
               children: [
-                for (final (i, c) in cards.indexed) ...[
-                  if (i > 0) const SizedBox(width: 20),
-                  Expanded(child: c),
-                ],
+                // The line the step dots sit on.
+                Positioned(
+                  left: 6,
+                  right: 0,
+                  top: 9,
+                  child: Container(
+                    height: 1,
+                    color: AppColors.orange.withValues(alpha: .4),
+                  ),
+                ),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, step) in steps.indexed) ...[
+                        if (i > 0) const SizedBox(width: 20),
+                        Expanded(child: step),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             )
           else
-            ...cards,
+            for (final step in steps)
+              Padding(padding: const EdgeInsets.only(bottom: 28), child: step),
         ],
+      ),
+    );
+  }
+}
+
+class _Step extends StatefulWidget {
+  const _Step(this.index, this.step);
+  final int index;
+  final (IconData, String, String, List<String>) step;
+
+  @override
+  State<_Step> createState() => _StepState();
+}
+
+class _StepState extends State<_Step> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, title, text, chips) = widget.step;
+    final white = Colors.white;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _hover ? -8 : 0, 0),
+        padding: const EdgeInsets.all(26),
+        decoration: BoxDecoration(
+          color: AppColors.night,
+          border: Border(
+            top: BorderSide(
+              color: _hover ? AppColors.orange : white.withValues(alpha: .1),
+              width: 3,
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.orange.withValues(alpha: .14),
+                    border: Border.all(
+                      color: AppColors.orange.withValues(alpha: .5),
+                    ),
+                  ),
+                  child: Icon(icon, color: AppColors.orange, size: 22),
+                ),
+                const Spacer(),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 500),
+                  curve: Curves.easeOutCubic,
+                  style: heavy(
+                    52,
+                    color: _hover
+                        ? AppColors.orange
+                        : white.withValues(alpha: .12),
+                  ),
+                  child: Text('0${widget.index + 1}'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 56),
+            Text(
+              title.toUpperCase(),
+              style: label(
+                size: 18,
+                color: white,
+              ).copyWith(fontWeight: FontWeight.w700, letterSpacing: 0),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              text,
+              style: body(size: 14, color: white.withValues(alpha: .72)),
+            ),
+            const SizedBox(height: 24),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final c in chips)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: white.withValues(alpha: .16)),
+                    ),
+                    child: Text(
+                      c,
+                      style: body(size: 11, color: white.withValues(alpha: .8)),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -685,7 +771,7 @@ class Bento extends StatelessWidget {
                       height: 44,
                       color: AppColors.orange,
                       child: Image.asset(
-                        'assets/images/moiz_cutout.png',
+                        'assets/images/moiz_me.png',
                         fit: BoxFit.cover,
                         alignment: Alignment.topCenter,
                       ),
@@ -703,7 +789,7 @@ class Bento extends StatelessWidget {
                           ).copyWith(fontWeight: FontWeight.w700),
                         ),
                         TextSpan(
-                          text: 'Flutter Developer',
+                          text: 'Software Engineer',
                           style: body(size: 14),
                         ),
                       ],
@@ -746,7 +832,7 @@ class Bento extends StatelessWidget {
               Text('FAST & RELIABLE', style: label(size: 13)),
               const SizedBox(height: 6),
               const Text(
-                'Efficient state management and seamless backend integration keep every app smooth.',
+                'AI tools take the routine work, so more of my time goes into clean architecture, smooth performance and clear communication.',
               ),
             ],
           ),

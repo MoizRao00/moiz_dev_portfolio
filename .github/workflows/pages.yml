@@ -30,8 +30,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter test
-      # The site lives at /moiz_dev_portfolio/, not the domain root.
-      - run: flutter build web --release --base-href /moiz_dev_portfolio/
+      - run: flutter build web --release
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

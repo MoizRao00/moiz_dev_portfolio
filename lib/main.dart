@@ -13,7 +13,7 @@ class PortfolioApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Moiz Rao | Flutter Developer',
+    title: 'Moiz Rao | Software Engineer & Flutter Developer',
     debugShowCheckedModeBanner: false,
     theme: appTheme,
     home: const PortfolioHome(),
@@ -26,19 +26,20 @@ class PortfolioHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          HeroSection(key: sections['Home']),
-          const BuiltWith(),
-          Impact(key: sections['About']),
-          Services(key: sections['Services']),
-          Projects(key: sections['Projects']),
-          const Process(),
-          const Bento(),
-          Contact(key: sections['Contact']),
-          const Footer(),
-        ],
+      child: SmoothWheel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HeroSection(key: sections['Home']),
+            const BuiltWith(),
+            Impact(key: sections['About']),
+            Services(key: sections['Services']),
+            const Process(),
+            const Bento(),
+            Contact(key: sections['Contact']),
+            const Footer(),
+          ],
+        ),
       ),
     ),
   );

@@ -247,7 +247,10 @@ class Footer extends StatelessWidget {
           child: Text.rich(
             TextSpan(
               children: [
-                const TextSpan(text: 'Building fast, clean Flutter apps that '),
+                const TextSpan(
+                  text:
+                      'Software engineer using AI to build fast, clean Flutter apps that ',
+                ),
                 TextSpan(
                   text: 'people actually use',
                   style: const TextStyle(fontWeight: FontWeight.w700),
@@ -305,7 +308,7 @@ class Footer extends StatelessWidget {
         Section(
           top: 40,
           child: ExcludeSemantics(
-            child: Reveal(
+            child: _ScrollGrow(
               child: Align(
                 alignment: Alignment.centerRight,
                 child: FittedBox(
@@ -330,6 +333,36 @@ class Footer extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Grows [child] from 55% to full size as it scrolls up into view, anchored right.
+class _ScrollGrow extends StatelessWidget {
+  const _ScrollGrow({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final position = Scrollable.of(context).position;
+    final height = MediaQuery.sizeOf(context).height;
+    return ListenableBuilder(
+      listenable: position,
+      child: child,
+      builder: (context, child) {
+        final box = context.findRenderObject() as RenderBox?;
+        if (box == null || !box.hasSize) return child!;
+        // 0 when its top edge enters the screen, 1 once all of it is visible.
+        final t =
+            ((height - box.localToGlobal(Offset.zero).dy) / box.size.height)
+                .clamp(0.0, 1.0);
+        return Transform.scale(
+          scale: .55 + .45 * Curves.easeOutCubic.transform(t),
+          alignment: Alignment.bottomRight,
+          child: Opacity(opacity: .3 + .7 * t, child: child),
+        );
+      },
     );
   }
 }

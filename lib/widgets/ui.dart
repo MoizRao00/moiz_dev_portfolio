@@ -1,12 +1,14 @@
+import 'dart:math' show exp;
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
 /// One key per page section, for the nav links and the menu.
 final sections = {
-  for (final name in ['Home', 'About', 'Services', 'Projects', 'Contact'])
+  for (final name in ['Home', 'About', 'Services', 'Contact'])
     name: GlobalKey(debugLabel: name),
 };
 
@@ -101,20 +103,35 @@ class TwoTone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = (MediaQuery.sizeOf(context).width * .056).clamp(40.0, 80.0);
+    final base = heavy(size, color: light ? Colors.white : AppColors.ink);
+    var i = 0;
+    Widget line(String text, TextStyle style) => Wrap(
+      alignment: center ? WrapAlignment.center : WrapAlignment.start,
+      spacing: size * .24,
+      children: [
+        for (final word in text.toUpperCase().split(' '))
+          Reveal(
+            delay: Duration(milliseconds: 90 * i++),
+            child: Text(word, style: style),
+          ),
+      ],
+    );
     return Semantics(
       header: true,
-      child: Text.rich(
-        TextSpan(
+      label: '$first $second',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: center
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
           children: [
-            TextSpan(text: '${first.toUpperCase()}\n'),
-            TextSpan(
-              text: second.toUpperCase(),
-              style: TextStyle(color: light ? Colors.white : AppColors.mute),
+            line(first, base),
+            line(
+              second,
+              base.copyWith(color: light ? Colors.white : AppColors.mute),
             ),
           ],
         ),
-        textAlign: center ? TextAlign.center : TextAlign.start,
-        style: heavy(size, color: light ? Colors.white : AppColors.ink),
       ),
     );
   }
@@ -133,17 +150,15 @@ class Heading extends StatelessWidget {
   final bool center;
 
   @override
-  Widget build(BuildContext context) => Reveal(
-    child: Column(
-      crossAxisAlignment: center
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
-      children: [
-        Tag(tag),
-        const SizedBox(height: 20),
-        TwoTone(first, second, center: center),
-      ],
-    ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: center
+        ? CrossAxisAlignment.center
+        : CrossAxisAlignment.start,
+    children: [
+      Reveal(child: Tag(tag)),
+      const SizedBox(height: 20),
+      TwoTone(first, second, center: center),
+    ],
   );
 }
 
@@ -238,17 +253,26 @@ class EdgeButton extends StatelessWidget {
 
 /// Brings [child] into focus (blur, fade, rise) the first time it scrolls into view.
 class Reveal extends StatefulWidget {
-  const Reveal({super.key, required this.child});
+  const Reveal({super.key, required this.child, this.delay = Duration.zero});
   final Widget child;
+
+  /// Wait after scrolling into view, for staggered entrances.
+  final Duration delay;
 
   @override
   State<Reveal> createState() => _RevealState();
 }
 
 class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  // The delay is the front of one longer animation, so no timer is needed.
   late final _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(milliseconds: 1200) + widget.delay,
+  );
+  late final _curve = Interval(
+    widget.delay.inMilliseconds / _c.duration!.inMilliseconds,
+    1,
+    curve: Curves.easeOutQuart, // long, soft landing
   );
   ScrollPosition? _position;
 
@@ -286,8 +310,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _c,
     child: widget.child,
-    builder: (context, child) =>
-        focus(Curves.easeOutCubic.transform(_c.value), child!),
+    builder: (context, child) => focus(_curve.transform(_c.value), child!),
   );
 }
 
@@ -299,16 +322,81 @@ Widget focus(
   Offset slide = const Offset(0, .08),
   double from = 0,
 }) {
-  final blur = 14 * (1 - t);
+  // The blur clears by 70% of the way, so the filter switches off while the
+  // child is still moving instead of snapping sharp on the last frame.
+  final blur = 14 * (1 - t / .7).clamp(0.0, 1.0);
   return Opacity(
     opacity: from + (1 - from) * t,
     child: FractionalTranslation(
       translation: slide * (1 - t),
       child: ImageFiltered(
-        enabled: t < 1,
+        enabled: blur > 0,
         imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
         child: child,
       ),
     ),
   );
+}
+
+/// Mouse-wheel notches glide instead of jumping: the page keeps easing toward
+/// where the wheel has sent it, so fast notches blend into one motion. Sits
+/// inside the scroll view so it claims each wheel event before the scroll
+/// view's own (instant) handling.
+class SmoothWheel extends StatefulWidget {
+  const SmoothWheel({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<SmoothWheel> createState() => _SmoothWheelState();
+}
+
+class _SmoothWheelState extends State<SmoothWheel>
+    with SingleTickerProviderStateMixin {
+  late final _ticker = createTicker(_step);
+  late ScrollPosition _position;
+  double _target = 0, _last = 0;
+  Duration _then = Duration.zero;
+
+  void _scroll(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    _position = Scrollable.of(context).position;
+    if (!_ticker.isActive) {
+      _target = _last = _position.pixels;
+      _then = Duration.zero;
+      _ticker.start();
+    }
+    _target = (_target + event.scrollDelta.dy).clamp(
+      _position.minScrollExtent,
+      _position.maxScrollExtent,
+    );
+  }
+
+  void _step(Duration now) {
+    // Something else moved the page (scrollbar, keys, a nav link): let it.
+    if ((_position.pixels - _last).abs() > 1) return _ticker.stop();
+    final dt = (now - _then).inMicroseconds / 1e6;
+    _then = now;
+    final gap = _target - _last;
+    _last = gap.abs() < .5 ? _target : _last + gap * (1 - exp(-7 * dt));
+    _position.jumpTo(_last);
+    if (_last == _target) _ticker.stop();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? widget.child
+      : Listener(
+          behavior: HitTestBehavior.translucent, // blank areas scroll too
+          onPointerSignal: (event) => GestureBinding
+              .instance
+              .pointerSignalResolver
+              .register(event, _scroll),
+          child: widget.child,
+        );
 }

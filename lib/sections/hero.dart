@@ -3,9 +3,13 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import 'package:google_fonts/google_fonts.dart';
+
 import '../links.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
+
+const _photo = 'assets/images/moiz_me.png';
 
 const _gradient = LinearGradient(
   begin: Alignment.topLeft,
@@ -37,7 +41,11 @@ class _HeroSectionState extends State<HeroSection>
     if (MediaQuery.disableAnimationsOf(context)) {
       _intro.value = 1;
     } else if (_intro.isDismissed) {
-      _intro.forward();
+      // Wait for the photo and fonts, or a slow first load plays the intro to an empty page.
+      Future.wait([
+        precacheImage(const AssetImage(_photo), context),
+        GoogleFonts.pendingFonts(),
+      ]).whenComplete(() => mounted ? _intro.forward() : null);
     }
   }
 
@@ -58,7 +66,7 @@ class _HeroSectionState extends State<HeroSection>
     animation: _intro,
     child: child,
     builder: (context, child) => focus(
-      Interval(begin, end, curve: Curves.easeOutCubic).transform(_intro.value),
+      Interval(begin, end, curve: Curves.easeOutQuart).transform(_intro.value),
       child!,
       slide: slide,
       from: from,
@@ -97,7 +105,7 @@ class _HeroSectionState extends State<HeroSection>
     final w = MediaQuery.sizeOf(context).width;
     final wide = w >= 900;
     final gutter = w * .06;
-    final photoW = wide ? min(780.0, w * .6) : w * .96;
+    final photoW = wide ? min(900.0, w * .62) : w * .96;
     final nameSize = wide ? min(w * .14, 200.0) : w * .26;
     const white = Colors.white;
 
@@ -150,9 +158,8 @@ class _HeroSectionState extends State<HeroSection>
                     colors: [Colors.black, Colors.transparent],
                     stops: [.64, .96],
                   ).createShader(r),
-                  child: Image.asset(
-                    'assets/images/moiz_cutout.png',
-                    semanticLabel: 'Moiz Rao',
+                  child: _Parallax(
+                    child: Image.asset(_photo, semanticLabel: 'Moiz Rao'),
                   ),
                 ),
               ),
@@ -165,7 +172,7 @@ class _HeroSectionState extends State<HeroSection>
                 .55,
                 1,
                 Text(
-                  'I BUILD FAST CROSS-PLATFORM APPS FOR MOBILE AND DESKTOP WITH FLUTTER.',
+                  'I BUILD FAST CROSS-PLATFORM APPS WITH FLUTTER, AND USE ADVANCED AI TOOLS TO SHIP THEM SOONER.',
                   style: label(color: white),
                 ),
               ),
@@ -190,23 +197,33 @@ class _HeroSectionState extends State<HeroSection>
                     ),
                   ),
                   const SizedBox(height: 10),
-                  // Clipped at its own left edge only, so the name slides out from behind the guide line.
-                  ClipRect(
-                    clipper: _LeftEdge(),
-                    child: _enter(
-                      .18,
-                      .68,
-                      slide: const Offset(-.42, 0),
-                      from: .2,
-                      Text(
-                        'MOIZ',
-                        style: heavy(nameSize, color: white).copyWith(
-                          height: .82,
-                          letterSpacing: -.055 * nameSize,
-                          shadows: const [
-                            Shadow(color: Color(0x33000000), blurRadius: 24),
-                          ],
-                        ),
+                  // Letter by letter: each one rises out of a blur, a beat after the last.
+                  Semantics(
+                    label: 'Moiz',
+                    child: ExcludeSemantics(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final (i, letter) in 'MOIZ'.split('').indexed)
+                            _enter(
+                              .18 + i * .07,
+                              .56 + i * .07,
+                              slide: const Offset(0, .5),
+                              Text(
+                                letter,
+                                style: heavy(nameSize, color: white).copyWith(
+                                  height: .82,
+                                  letterSpacing: -.055 * nameSize,
+                                  shadows: const [
+                                    Shadow(
+                                      color: Color(0x33000000),
+                                      blurRadius: 24,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -217,11 +234,11 @@ class _HeroSectionState extends State<HeroSection>
               Positioned(
                 right: gutter,
                 top: 96,
-                width: 186,
+                width: 250,
                 child: _enter(
                   .6,
                   1,
-                  _ProjectCard(onTap: () => goTo(context, 'Projects')),
+                  _AiCard(onTap: () => goTo(context, 'Services')),
                 ),
               ),
             Positioned(
@@ -254,13 +271,78 @@ class _HeroSectionState extends State<HeroSection>
   }
 }
 
-class _LeftEdge extends CustomClipper<Rect> {
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(0, -200, size.width + 400, size.height + 200);
+/// Moves [child] down at a quarter of the scroll speed, so the photo lags behind the page.
+class _Parallax extends StatelessWidget {
+  const _Parallax({required this.child});
+  final Widget child;
 
   @override
-  bool shouldReclip(_LeftEdge oldClipper) => false;
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final position = Scrollable.of(context).position;
+    return ListenableBuilder(
+      listenable: position,
+      child: child,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, position.pixels * .25),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Header link: no hover fill; on hover (or keyboard focus) the text springs
+/// up and an underline grows out from the centre.
+class _NavLink extends StatefulWidget {
+  const _NavLink(this.name);
+  final String name;
+
+  @override
+  State<_NavLink> createState() => _NavLinkState();
+}
+
+class _NavLinkState extends State<_NavLink> {
+  bool _on = false;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () => goTo(context, widget.name),
+    onHover: (v) => setState(() => _on = v),
+    onFocusChange: (v) => setState(() => _on = v),
+    style: TextButton.styleFrom(
+      foregroundColor: Colors.white,
+      overlayColor: Colors.transparent,
+    ),
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(end: _on ? 1 : 0),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 450),
+      curve: Curves.easeOutBack,
+      builder: (context, t, child) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Transform.translate(offset: Offset(0, -4 * t), child: child),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: -6,
+            child: Transform.scale(
+              scaleX: t.clamp(0, 1),
+              child: Container(height: 2, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+      child: Text(
+        widget.name,
+        style: body(
+          size: 13,
+          color: Colors.white,
+        ).copyWith(fontWeight: FontWeight.w500),
+      ),
+    ),
+  );
 }
 
 class _Nav extends StatelessWidget {
@@ -285,17 +367,7 @@ class _Nav extends StatelessWidget {
           for (final name in ['Home', 'About', 'Services', 'Contact'])
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 36),
-              child: TextButton(
-                onPressed: () => goTo(context, name),
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
-                child: Text(
-                  name,
-                  style: body(
-                    size: 13,
-                    color: Colors.white,
-                  ).copyWith(fontWeight: FontWeight.w500),
-                ),
-              ),
+              child: _NavLink(name),
             ),
         const Spacer(),
         IconButton(
@@ -305,43 +377,6 @@ class _Nav extends StatelessWidget {
           onPressed: () => openMenu(context),
         ),
       ],
-    ),
-  );
-}
-
-class _ProjectCard extends StatelessWidget {
-  const _ProjectCard({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => _Lift(
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.all(7),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x403C1400),
-            blurRadius: 40,
-            offset: Offset(0, 18),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: Image.asset(
-              'assets/images/buildup1.jpeg',
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              semanticLabel: 'Build Up app screen',
-            ),
-          ),
-          const Caption('Build Up', 'Fitness'),
-        ],
-      ),
     ),
   );
 }
@@ -375,7 +410,7 @@ class _TalkCard extends StatelessWidget {
               height: 84,
               color: AppColors.orange,
               child: Image.asset(
-                'assets/images/moiz_cutout.png',
+                _photo,
                 fit: BoxFit.cover,
                 alignment: Alignment.topCenter,
               ),
@@ -396,7 +431,7 @@ class _TalkCard extends StatelessWidget {
                         color: Colors.white,
                       ).copyWith(fontWeight: FontWeight.w700),
                     ),
-                    Text('Flutter Developer', style: small),
+                    Text('Software Engineer', style: small),
                   ],
                 ),
               ),
@@ -416,6 +451,61 @@ class _TalkCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Top-right hero card: how Moiz works.
+class _AiCard extends StatelessWidget {
+  const _AiCard({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _Lift(
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.all(7),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x403C1400),
+            blurRadius: 40,
+            offset: Offset(0, 18),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 18),
+            color: AppColors.night,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.auto_awesome,
+                  color: AppColors.orange,
+                  size: 22,
+                ),
+                const SizedBox(height: 14),
+                Text('WORKING\nWITH AI', style: heavy(28, color: Colors.white)),
+                const SizedBox(height: 12),
+                Text(
+                  'A software engineer who uses advanced AI tools to plan, build and test faster.',
+                  style: body(
+                    size: 13,
+                    color: Colors.white.withValues(alpha: .78),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Caption('AI-assisted', 'Engineering'),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Clickable card that lifts slightly on hover.
@@ -522,7 +612,7 @@ void openMenu(BuildContext context) => showGeneralDialog(
         const SizedBox(height: 28),
         Text('Available for', style: body(size: 12, color: Colors.white60)),
         Text(
-          'Full-time Flutter roles and freelance projects',
+          'Software engineering and Flutter roles, and freelance projects',
           style: body(color: Colors.white),
         ),
       ],
