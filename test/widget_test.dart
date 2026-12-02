@@ -25,10 +25,7 @@ void main() {
 
       expect(find.text('MOIZ'), findsOneWidget); // ghost name
       expect(find.text('Z'), findsOneWidget); // hero name, letter by letter
-      expect(
-        find.text('Open GitHub'.toUpperCase()),
-        findsOneWidget,
-      ); // no email yet, so GitHub replaces the form
+      expect(find.text('SEND MESSAGE'), findsOneWidget); // contact form
     });
   }
 

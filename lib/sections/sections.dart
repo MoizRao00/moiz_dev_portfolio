@@ -68,14 +68,34 @@ class _MarqueeState extends State<_Marquee>
     duration: const Duration(seconds: 36),
   );
 
+  ScrollPosition? _scroll;
+  bool _still = false;
+  double _screen = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    MediaQuery.disableAnimationsOf(context) ? _c.stop() : _c.repeat();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _screen = MediaQuery.sizeOf(context).height;
+    _scroll?.removeListener(_update);
+    _scroll = Scrollable.maybeOf(context)?.position;
+    _scroll?.addListener(_update);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+  }
+
+  /// Runs the loop only while the strip is on screen.
+  void _update() {
+    final box = mounted ? context.findRenderObject() as RenderBox? : null;
+    if (box == null || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final run = !_still && top < _screen && top + box.size.height > 0;
+    if (run == _c.isAnimating) return;
+    run ? _c.repeat() : _c.stop();
   }
 
   @override
   void dispose() {
+    _scroll?.removeListener(_update);
     _c.dispose();
     super.dispose();
   }
@@ -142,150 +162,148 @@ class _MarqueeState extends State<_Marquee>
   }
 }
 
+/// A short glimpse of shipped apps: intro on the right, one small tile per app.
 class Impact extends StatelessWidget {
   const Impact({super.key});
+
+  static const _apps = [
+    (
+      'Pandoo',
+      'Finance',
+      Color(0xFFE6E6E1),
+      ['app_pandoo_welcome.jpg', 'app_pandoo_home.jpg'],
+    ),
+    (
+      'Build Up',
+      'Fitness',
+      Color(0xFF26261F),
+      ['app_buildup_home.jpg', 'app_buildup_insights.jpg'],
+    ),
+    (
+      'LinguAfrica',
+      'Language learning',
+      Color(0xFFF1EBD6),
+      ['app_lingua_kids.jpg', 'app_lingua_home.jpg'],
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    const left = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Heading('Shipped real apps', 'My impact through', 'shipped apps'),
-        SizedBox(height: 56),
-        Reveal(child: _AppFan()),
-      ],
-    );
-    final right = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Reveal(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 340),
-            child: Text(
+    final intro = Reveal(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
               "HI, I'M MOIZ, A SOFTWARE ENGINEER WHO BUILDS MODERN, SCALABLE FLUTTER APPS AND WORKS WITH ADVANCED AI TOOLS TO DELIVER THEM FASTER.",
               style: label(),
             ),
-          ),
-        ),
-        const SizedBox(height: 40),
-        Reveal(
-          child: Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
-            child: const Column(
-              children: [
-                _Stat(
-                  '25+',
-                  'Projects completed',
-                  'From first sketch to a working app, across mobile, desktop and web.',
-                ),
-                Divider(height: 1, color: Color(0x1A111111)),
-                _Stat(
-                  '10+',
-                  'Happy clients',
-                  'Clear communication from the first call to the final build.',
-                ),
-              ],
+            const SizedBox(height: 16),
+            Text(
+              '10+ client projects delivered on Fiverr and Upwork since 2022. A few of them:',
+              style: body(),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
+    const heading = Heading('Shipped real apps', 'A glimpse of', 'my apps');
+    final tiles = [
+      for (final (i, (name, kind, bg, shots)) in _apps.indexed)
+        Reveal(
+          delay: Duration(milliseconds: 120 * i),
+          child: _AppTile(name, kind, bg, shots),
+        ),
+    ];
     return Section(
       top: 120,
       bottom: 140,
-      child: wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Expanded(flex: 115, child: left),
-                const SizedBox(width: 64),
-                Expanded(
-                  flex: 100,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 24),
-                    child: right,
-                  ),
-                ),
+                const Expanded(child: heading),
+                intro,
               ],
             )
-          : Column(
+          else ...[
+            heading,
+            const SizedBox(height: 28),
+            intro,
+          ],
+          const SizedBox(height: 56),
+          if (wide)
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [left, const SizedBox(height: 56), right],
-            ),
+              children: [
+                for (final (i, t) in tiles.indexed) ...[
+                  if (i > 0) const SizedBox(width: 20),
+                  Expanded(child: t),
+                ],
+              ],
+            )
+          else
+            for (final t in tiles)
+              Padding(padding: const EdgeInsets.only(bottom: 20), child: t),
+        ],
+      ),
     );
   }
 }
 
-/// Four of Moiz's shipped apps, fanned out on the hero's orange. On hover the
-/// fan opens and each phone straightens.
-class _AppFan extends StatefulWidget {
-  const _AppFan();
+/// Two screens of one app peeking up from its own colour; they rise on hover.
+class _AppTile extends StatefulWidget {
+  const _AppTile(this.name, this.kind, this.bg, this.shots);
+  final String name, kind;
+  final Color bg;
+  final List<String> shots;
 
   @override
-  State<_AppFan> createState() => _AppFanState();
+  State<_AppTile> createState() => _AppTileState();
 }
 
-class _AppFanState extends State<_AppFan> {
-  bool _open = false;
-
-  static const _apps = [
-    ('Pandoo', 'pandoo1.jpeg'),
-    ('Build Up', 'buildup1.jpeg'),
-    ('SkillSwap', 'skillswap1.jpg'),
-    ('StudyMate', 'studymate1.jpeg'),
-  ];
+class _AppTileState extends State<_AppTile> {
+  bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
     final time = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 700);
+        : const Duration(milliseconds: 600);
     return Semantics(
-      label: 'Screens from Pandoo, Build Up, SkillSwap and StudyMate',
+      label: '${widget.name}, ${widget.kind} app',
       child: MouseRegion(
-        onEnter: (_) => setState(() => _open = true),
-        onExit: (_) => setState(() => _open = false),
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ExcludeSemantics(
               child: AspectRatio(
-                aspectRatio: 16 / 11,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    gradient: RadialGradient(
-                      center: Alignment(-.6, -.8),
-                      radius: 1.4,
-                      colors: [
-                        Color(0xFFF2A27E),
-                        AppColors.orange,
-                        Color(0xFF9E3C15),
-                      ],
-                      stops: [0, .55, 1],
-                    ),
-                  ),
+                aspectRatio: 4 / 3,
+                child: ColoredBox(
+                  color: widget.bg,
                   child: ClipRect(
                     child: FittedBox(
                       child: SizedBox(
-                        width: 640,
-                        height: 440,
+                        width: 400,
+                        height: 300,
                         child: Stack(
                           children: [
-                            for (final (i, (_, shot)) in _apps.indexed)
+                            for (final (i, shot) in widget.shots.indexed)
                               AnimatedPositioned(
                                 duration: time,
                                 curve: Curves.easeOutCubic,
-                                // Outer phones sit lower, so the fan arcs.
-                                left: 70 + i * (_open ? 130.0 : 115.0),
-                                top: (i == 0 || i == 3 ? 110 : 70) -
-                                    (_open ? 24 : 0),
-                                child: AnimatedRotation(
-                                  duration: time,
-                                  curve: Curves.easeOutCubic,
-                                  turns: _open ? 0 : (i - 1.5) * .02,
-                                  child: appPhone('assets/images/$shot', 0),
+                                left: i == 0 ? 74 : 198,
+                                top: (i == 0 ? 74 : 44) - (_hover ? 22 : 0),
+                                child: appPhone(
+                                  'assets/images/$shot',
+                                  i == 0 ? -.02 : .02,
                                 ),
                               ),
                           ],
@@ -296,25 +314,7 @@ class _AppFanState extends State<_AppFan> {
                 ),
               ),
             ),
-            Container(
-              color: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Wrap(
-                spacing: 24,
-                runSpacing: 8,
-                children: [
-                  for (final (name, _) in _apps)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Dot(),
-                        const SizedBox(width: 8),
-                        Text(name.toUpperCase(), style: label(size: 12)),
-                      ],
-                    ),
-                ],
-              ),
-            ),
+            Caption(widget.name, widget.kind),
           ],
         ),
       ),
@@ -322,52 +322,12 @@ class _AppFanState extends State<_AppFan> {
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat(this.value, this.title, this.text);
-  final String value, title, text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 22),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 100,
-          child: Text(
-            value,
-            style: heavy(52).copyWith(fontWeight: FontWeight.w700),
-          ),
-        ),
-        const SizedBox(width: 20),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Dot(),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(title.toUpperCase(), style: label(size: 12)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(text, style: body(size: 14)),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 const _services = [
   (
     '001',
     'Mobile apps',
     'Cross-platform Flutter apps for Android, iOS and desktop from one codebase.',
-    ['Flutter', 'Dart', 'Android', 'iOS', 'Desktop'],
+    ['Flutter', 'Dart', 'Android', 'iOS', 'Web'],
   ),
   (
     '002',
@@ -395,124 +355,200 @@ const _services = [
   ),
 ];
 
-class Services extends StatelessWidget {
+/// Services as a list beside one large picture. Hovering, tapping or focusing
+/// a service opens its details and swaps the picture; phones stack them all.
+class Services extends StatefulWidget {
   const Services({super.key});
 
   @override
-  Widget build(BuildContext context) => Section(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(left: isWide(context) ? 190 : 0, bottom: 56),
-          child: const Heading(
-            'What I do',
-            'Flutter apps',
-            'built for your idea',
-          ),
-        ),
-        for (final (i, s) in _services.indexed)
-          Reveal(child: _Service(s, index: i)),
-      ],
-    ),
-  );
+  State<Services> createState() => _ServicesState();
 }
 
-class _Service extends StatefulWidget {
-  const _Service(this.s, {required this.index});
-  final (String, String, String, List<String>) s;
-  final int index;
-
-  @override
-  State<_Service> createState() => _ServiceState();
-}
-
-class _ServiceState extends State<_Service> {
-  var _hover = false;
+class _ServicesState extends State<Services> {
+  var _active = 0;
 
   @override
   Widget build(BuildContext context) {
-    final (no, title, text, chips) = widget.s;
-    final number = SizedBox(
-      width: 150,
-      child: Row(
+    final wide = isWide(context);
+    final list = Column(
+      children: [
+        for (final (i, s) in _services.indexed)
+          Reveal(
+            child: _Service(
+              s,
+              index: i,
+              open: !wide || i == _active,
+              art: !wide,
+              onActivate: () => setState(() => _active = i),
+            ),
+          ),
+      ],
+    );
+    return Section(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.emergency, size: 13, color: AppColors.orange),
-          const SizedBox(width: 8),
-          Text(no, style: label()),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 56),
+            child: Heading('What I do', 'Flutter apps', 'built for your idea'),
+          ),
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 5, child: list),
+                const SizedBox(width: 56),
+                Expanded(
+                  flex: 4,
+                  child: Reveal(
+                    child: AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 700),
+                      switchInCurve: Curves.easeOutQuart,
+                      switchOutCurve: Curves.easeInQuad,
+                      transitionBuilder: (child, a) => FadeTransition(
+                        opacity: a,
+                        child: ScaleTransition(
+                          scale: Tween(begin: .985, end: 1.0).animate(a),
+                          child: child,
+                        ),
+                      ),
+                      child: ServiceArt(_active, key: ValueKey(_active)),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            list,
         ],
       ),
     );
-    final copy = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-          style: heavy(
-            32,
-            color: widget.index == 0 || _hover
-                ? AppColors.orange
-                : AppColors.ink,
-          ).copyWith(height: 1.1),
-          child: Text(title.toUpperCase()),
-        ),
-        const SizedBox(height: 12),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
-          child: Text(text, style: body()),
-        ),
-        const SizedBox(height: 20),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in chips)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                color: AppColors.chip,
-                child: Text(c, style: body(size: 12, color: AppColors.ink)),
-              ),
-          ],
-        ),
-      ],
-    );
-    final wide = isWide(context);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 48),
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Color(0x1A111111))),
-        ),
-        child: wide
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  number,
-                  const SizedBox(width: 40),
-                  Expanded(child: copy),
-                  const SizedBox(width: 40),
-                  SizedBox(
-                    width: 360,
-                    child: ServiceArt(widget.index, hover: _hover),
+  }
+}
+
+class _Service extends StatelessWidget {
+  const _Service(
+    this.s, {
+    required this.index,
+    required this.open,
+    required this.art,
+    required this.onActivate,
+  });
+  final (String, String, String, List<String>) s;
+  final int index;
+  final bool open, art;
+  final VoidCallback onActivate;
+
+  @override
+  Widget build(BuildContext context) {
+    final (no, title, text, chips) = s;
+    final time = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 550);
+    final details = Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Text(text, style: body()),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in chips)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
                   ),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  number,
-                  const SizedBox(height: 16),
-                  copy,
-                  const SizedBox(height: 24),
-                  ServiceArt(widget.index, hover: _hover),
-                ],
+                  color: AppColors.chip,
+                  child: Text(c, style: body(size: 12, color: AppColors.ink)),
+                ),
+            ],
+          ),
+          if (art) ...[const SizedBox(height: 24), ServiceArt(index)],
+        ],
+      ),
+    );
+    // MouseRegion.onHover fires only when the mouse itself moves, not when the
+    // page scrolls under a still mouse; InkWell.onHover would open rows mid-scroll
+    // and make the page jump.
+    return MouseRegion(
+      onHover: (_) => onActivate(),
+      child: InkWell(
+        onTap: onActivate,
+        onFocusChange: (v) => v ? onActivate() : null,
+        hoverColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 22),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: Color(0x1A111111))),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 70,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    no,
+                    style: label(
+                      color: open ? AppColors.orange : AppColors.mute,
+                    ),
+                  ),
+                ),
               ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedDefaultTextStyle(
+                      duration: time,
+                      curve: Curves.easeOutQuart,
+                      style: heavy(
+                        34,
+                        color: open ? AppColors.ink : AppColors.mute,
+                      ).copyWith(height: 1.1),
+                      child: Text(title.toUpperCase()),
+                    ),
+                    AnimatedSize(
+                      duration: time,
+                      curve: Curves.easeOutQuart,
+                      alignment: Alignment.topLeft,
+                      child: AnimatedOpacity(
+                        duration: time,
+                        curve: Curves.easeOutQuart,
+                        opacity: open ? 1 : 0,
+                        child: open
+                            ? details
+                            : const SizedBox(width: double.infinity),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedRotation(
+                duration: time,
+                curve: Curves.easeOutQuart,
+                turns: open ? .125 : 0,
+                child: Icon(
+                  Icons.add,
+                  size: 22,
+                  color: open ? AppColors.orange : AppColors.mute,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -647,11 +683,14 @@ class _StepState extends State<_Step> {
   Widget build(BuildContext context) {
     final (icon, title, text, chips) = widget.step;
     final white = Colors.white;
+    final d = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 500);
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 500),
+        duration: d,
         curve: Curves.easeOutCubic,
         transform: Matrix4.translationValues(0, _hover ? -8 : 0, 0),
         padding: const EdgeInsets.all(26),
@@ -684,7 +723,7 @@ class _StepState extends State<_Step> {
                 ),
                 const Spacer(),
                 AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 500),
+                  duration: d,
                   curve: Curves.easeOutCubic,
                   style: heavy(
                     52,
@@ -744,138 +783,154 @@ class Bento extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     const gap = SizedBox(width: 20, height: 20);
-    final available = Reveal(
-      child: _Card(
+    final top = [
+      _Card(
         title: 'Available now',
-        color: const Color(0xFFFCEEE8),
+        color: AppColors.night,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 40),
-            Text(
-              'Open to full-time Flutter roles and freelance projects.',
-              style: body(size: 26, color: AppColors.ink).copyWith(
-                fontWeight: FontWeight.w600,
-                height: 1.25,
-                letterSpacing: -.5,
-              ),
-            ),
-            const SizedBox(height: 40),
-            InkWell(
-              onTap: () => goTo(context, 'Contact'),
-              child: Row(
+            // Line breaks, not a max width: ConstrainedBox reports the
+            // wrong intrinsic height to the bento's IntrinsicHeight rows.
+            Text.rich(
+              TextSpan(
+                text: 'OPEN TO FULL-TIME\nFLUTTER ROLES ',
                 children: [
-                  ClipOval(
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      color: AppColors.orange,
-                      child: Image.asset(
-                        'assets/images/moiz_me.png',
-                        fit: BoxFit.cover,
-                        alignment: Alignment.topCenter,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'Moiz Rao\n',
-                          style: body(
-                            size: 14,
-                            color: AppColors.ink,
-                          ).copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        TextSpan(
-                          text: 'Software Engineer',
-                          style: body(size: 14),
-                        ),
-                      ],
+                  TextSpan(
+                    text: 'AND\nFREELANCE PROJECTS.',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .45),
                     ),
                   ),
                 ],
               ),
+              style: heavy(44, color: Colors.white),
+            ),
+            const SizedBox(height: 40),
+            Row(
+              children: [
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipOval(
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          color: AppColors.orange,
+                          child: Image.asset(
+                            'assets/images/moiz_me.png',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: 'Moiz Rao\n',
+                                style: body(
+                                  size: 14,
+                                  color: Colors.white,
+                                ).copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const TextSpan(text: 'Software Engineer'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 24),
+                EdgeButton("Let's talk", onTap: () => goTo(context, 'Contact')),
+              ],
             ),
           ],
         ),
       ),
-    );
-    final stats = [
-      const Reveal(
-        child: _Card(
-          title: 'Experience',
-          value: '3+',
-          child: Text('Years building production apps with Flutter and Dart.'),
-        ),
-      ),
-      const Reveal(
-        child: _Card(
-          title: 'Open source',
-          value: '40+',
-          child: Text(
-            'Public repositories on GitHub, from apps to developer tools.',
-          ),
+      const _Card(
+        title: 'Freelance',
+        value: '10+',
+        color: AppColors.orange,
+        child: Text(
+          'Client projects delivered on Fiverr and Upwork since 2022.',
         ),
       ),
     ];
-    final side = [
-      const Reveal(child: ImageSlot(ratio: 5 / 4)),
-      Reveal(
-        child: _Card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final bottom = [
+      const _Card(
+        title: 'Experience',
+        value: '2+',
+        child: Text('Years building production apps with Flutter and Dart.'),
+      ),
+      const _Card(
+        title: 'Open source',
+        value: '40+',
+        child: Text(
+          'Public repositories on GitHub, from apps to developer tools.',
+        ),
+      ),
+      _Card(
+        title: 'Fast & reliable',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 48),
+            const Icon(Icons.bolt, color: AppColors.orange, size: 40),
+            const SizedBox(height: 18),
+            const Text(
+              'AI tools take the routine work, so more of my time goes into clean architecture, smooth performance and clear communication.',
+            ),
+          ],
+        ),
+      ),
+    ];
+    // Each card rises a beat after the one before it.
+    Widget reveal(int i, Widget card) => Reveal(
+      delay: Duration(milliseconds: 90 * i),
+      child: card,
+    );
+    Widget row(List<Widget> cards, List<int> flex, int start) =>
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.bolt, color: AppColors.orange),
-              const SizedBox(height: 14),
-              Text('FAST & RELIABLE', style: label(size: 13)),
-              const SizedBox(height: 6),
-              const Text(
-                'AI tools take the routine work, so more of my time goes into clean architecture, smooth performance and clear communication.',
-              ),
+              for (final (i, card) in cards.indexed) ...[
+                if (i > 0) gap,
+                Expanded(flex: flex[i], child: reveal(start + i, card)),
+              ],
             ],
           ),
-        ),
-      ),
-    ];
+        );
     return Section(
       top: 140,
       bottom: 140,
       child: wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ? Column(
               children: [
-                Expanded(
-                  flex: 10,
-                  child: Column(children: [stats[0], gap, stats[1]]),
-                ),
+                row(top, [7, 5], 0),
                 gap,
-                Expanded(flex: 11, child: available),
-                gap,
-                Expanded(
-                  flex: 11,
-                  child: Column(children: [side[0], gap, side[1]]),
-                ),
+                row(bottom, [1, 1, 1], 2),
               ],
             )
           : Column(
               children: [
-                stats[0],
-                gap,
-                stats[1],
-                gap,
-                available,
-                gap,
-                side[0],
-                gap,
-                side[1],
+                for (final (i, card) in [...top, ...bottom].indexed) ...[
+                  if (i > 0) gap,
+                  reveal(0, card),
+                ],
               ],
             ),
     );
   }
 }
 
+/// Bento card. Text turns white on dark or orange backgrounds.
 class _Card extends StatelessWidget {
   const _Card({
     this.title,
@@ -888,34 +943,57 @@ class _Card extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    color: color,
-    padding: const EdgeInsets.all(28),
-    child: DefaultTextStyle(
-      style: body(size: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (title != null)
-            Row(
-              children: [
-                const Dot(),
-                const SizedBox(width: 8),
-                Text(title!.toUpperCase(), style: label(size: 12)),
-              ],
-            ),
-          if (value != null) ...[
-            const SizedBox(height: 48),
-            Text(
-              value!,
-              style: heavy(64).copyWith(fontWeight: FontWeight.w700, height: 1),
-            ),
-            const SizedBox(height: 14),
+  Widget build(BuildContext context) {
+    final ink = color.computeLuminance() < .4 ? Colors.white : AppColors.ink;
+    return Container(
+      width: double.infinity,
+      color: color,
+      padding: const EdgeInsets.all(32),
+      child: DefaultTextStyle(
+        style: body(
+          size: 14,
+          color: ink == Colors.white
+              ? Colors.white.withValues(alpha: .78)
+              : AppColors.body,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title != null)
+              Row(
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: color == AppColors.orange
+                          ? Colors.white
+                          : AppColors.orange,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    title!.toUpperCase(),
+                    style: label(size: 12, color: ink),
+                  ),
+                ],
+              ),
+            if (value != null) ...[
+              const SizedBox(height: 48),
+              Text(
+                value!,
+                style: heavy(
+                  72,
+                  color: ink,
+                ).copyWith(fontWeight: FontWeight.w700, height: 1),
+              ),
+              const SizedBox(height: 14),
+            ],
+            child,
           ],
-          child,
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

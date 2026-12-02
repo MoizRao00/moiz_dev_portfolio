@@ -22,7 +22,7 @@ void goTo(BuildContext context, String name) => Scrollable.ensureVisible(
 
 bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 900;
 
-/// Centres content at 1200px with the page gutters.
+/// Centres content at 1440px with the page gutters.
 class Section extends StatelessWidget {
   const Section({
     super.key,
@@ -38,7 +38,7 @@ class Section extends StatelessWidget {
     final side = MediaQuery.sizeOf(context).width < 600 ? 20.0 : 40.0;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1200),
+        constraints: const BoxConstraints(maxWidth: 1440),
         child: Padding(
           padding: EdgeInsets.fromLTRB(side, top, side, bottom),
           child: child,
@@ -159,35 +159,6 @@ class Heading extends StatelessWidget {
       const SizedBox(height: 20),
       TwoTone(first, second, center: center),
     ],
-  );
-}
-
-/// Orange stand-in for an image that will be added later.
-class ImageSlot extends StatelessWidget {
-  const ImageSlot({super.key, this.text = 'Image', this.ratio = 4 / 3});
-  final String text;
-  final double ratio;
-
-  @override
-  Widget build(BuildContext context) => AspectRatio(
-    aspectRatio: ratio,
-    child: DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(-.6, -.8),
-          radius: 1.4,
-          colors: [Color(0xFFF2A27E), AppColors.orange, Color(0xFF9E3C15)],
-          stops: [0, .55, 1],
-        ),
-      ),
-      child: Center(
-        child: Text(
-          text.toUpperCase(),
-          textAlign: TextAlign.center,
-          style: label(size: 12, color: Colors.white),
-        ),
-      ),
-    ),
   );
 }
 

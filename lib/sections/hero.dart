@@ -1,3 +1,4 @@
+import 'dart:async' show Timer;
 import 'dart:math' show min;
 import 'dart:ui' show ImageFilter;
 
@@ -10,6 +11,26 @@ import '../theme.dart';
 import '../widgets/ui.dart';
 
 const _photo = 'assets/images/moiz_me.png';
+
+/// Hero intro, one entry per word; words starting with * are the bold phrase.
+const _introWords = [
+  'I',
+  'turn',
+  'your',
+  'idea',
+  'into',
+  'a',
+  '*fast,',
+  '*polished',
+  '*Flutter',
+  '*app,',
+  'from',
+  'first',
+  'design',
+  'to',
+  'the',
+  'Play Store.', // kept together so "Store." never wraps alone
+];
 
 const _gradient = LinearGradient(
   begin: Alignment.topLeft,
@@ -43,9 +64,12 @@ class _HeroSectionState extends State<HeroSection>
     } else if (_intro.isDismissed) {
       // Wait for the photo and fonts, or a slow first load plays the intro to an empty page.
       Future.wait([
-        precacheImage(const AssetImage(_photo), context),
-        GoogleFonts.pendingFonts(),
-      ]).whenComplete(() => mounted ? _intro.forward() : null);
+            precacheImage(const AssetImage(_photo), context),
+            GoogleFonts.pendingFonts(),
+          ])
+          // Never wait more than 3s, so a slow font server can't leave the hero blank.
+          .timeout(const Duration(seconds: 3), onTimeout: () => [])
+          .whenComplete(() => mounted ? _intro.forward() : null);
     }
   }
 
@@ -167,13 +191,38 @@ class _HeroSectionState extends State<HeroSection>
             Positioned(
               left: gutter,
               top: wide ? 150 : 96,
-              width: 300,
-              child: _enter(
-                .55,
-                1,
-                Text(
-                  'I BUILD FAST CROSS-PLATFORM APPS WITH FLUTTER, AND USE ADVANCED AI TOOLS TO SHIP THEM SOONER.',
-                  style: label(color: white),
+              width: 340,
+              child: Semantics(
+                label: _introWords.join(' ').replaceAll('*', ''),
+                child: ExcludeSemantics(
+                  // Word by word, each a beat after the last; the key phrase
+                  // (marked *) in bold full white.
+                  child: Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final (i, w) in _introWords.indexed)
+                        _enter(
+                          .5 + i * .025,
+                          min(1, .8 + i * .025),
+                          Text(
+                            w.replaceAll('*', ''),
+                            style:
+                                body(
+                                  size: wide ? 20 : 17,
+                                  color: w.startsWith('*')
+                                      ? white
+                                      : white.withValues(alpha: .8),
+                                ).copyWith(
+                                  height: 1.35,
+                                  letterSpacing: -.3,
+                                  fontWeight: w.startsWith('*')
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -291,8 +340,8 @@ class _Parallax extends StatelessWidget {
   }
 }
 
-/// Header link: no hover fill; on hover (or keyboard focus) the text springs
-/// up and an underline grows out from the centre.
+/// Header link: no hover fill; on hover (or keyboard focus) the label
+/// brightens and a hairline underline draws in from the left.
 class _NavLink extends StatefulWidget {
   const _NavLink(this.name);
   final String name;
@@ -317,29 +366,27 @@ class _NavLinkState extends State<_NavLink> {
       tween: Tween(end: _on ? 1 : 0),
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
-          : const Duration(milliseconds: 450),
-      curve: Curves.easeOutBack,
+          : const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
       builder: (context, t, child) => Stack(
         clipBehavior: Clip.none,
         children: [
-          Transform.translate(offset: Offset(0, -4 * t), child: child),
+          Opacity(opacity: .75 + .25 * t, child: child),
           Positioned(
             left: 0,
             right: 0,
-            bottom: -6,
+            bottom: -5,
             child: Transform.scale(
-              scaleX: t.clamp(0, 1),
-              child: Container(height: 2, color: Colors.white),
+              scaleX: t,
+              alignment: Alignment.centerLeft,
+              child: Container(height: 1, color: Colors.white),
             ),
           ),
         ],
       ),
       child: Text(
-        widget.name,
-        style: body(
-          size: 13,
-          color: Colors.white,
-        ).copyWith(fontWeight: FontWeight.w500),
+        widget.name.toUpperCase(),
+        style: label(size: 13, color: Colors.white),
       ),
     ),
   );
@@ -355,30 +402,165 @@ class _Nav extends StatelessWidget {
     padding: EdgeInsets.symmetric(horizontal: gutter),
     child: Row(
       children: [
-        Text(
-          'Moiz Rao',
-          style: label(
-            size: 16,
-            color: Colors.white,
-          ).copyWith(letterSpacing: 0, fontWeight: FontWeight.w700),
-        ),
+        const _Clock(),
         const Spacer(),
-        if (wide)
-          for (final name in ['Home', 'About', 'Services', 'Contact'])
+        if (wide) ...[
+          for (final name in sections.keys)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 36),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: _NavLink(name),
             ),
-        const Spacer(),
-        IconButton(
-          tooltip: 'Open menu',
-          color: Colors.white,
-          icon: const Icon(Icons.drag_handle, size: 30),
-          onPressed: () => openMenu(context),
-        ),
+          const SizedBox(width: 24),
+        ],
+        _MenuButton(onTap: () => openMenu(context)),
       ],
     ),
   );
+}
+
+/// Moiz's local time in Lahore (UTC+5, no daylight saving), for clients in
+/// other time zones. Rebuilds only when the minute changes.
+class _Clock extends StatefulWidget {
+  const _Clock();
+
+  @override
+  State<_Clock> createState() => _ClockState();
+}
+
+/// [now] as HH:MM in Lahore (UTC+5, no daylight saving).
+String lahoreTime(DateTime now) {
+  final t = now.toUtc().add(const Duration(hours: 5));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(t.hour)}:${two(t.minute)}';
+}
+
+class _ClockState extends State<_Clock> {
+  Timer? _timer;
+  String _time = lahoreTime(DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    _tick();
+  }
+
+  /// Wakes once, just after the next minute starts.
+  void _tick() =>
+      _timer = Timer(Duration(seconds: 60 - DateTime.now().second), () {
+        setState(() => _time = lahoreTime(DateTime.now()));
+        _tick();
+      });
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Local time in Lahore, $_time',
+    child: ExcludeSemantics(
+      child: Text.rich(
+        TextSpan(
+          text: 'LAHORE  ',
+          children: [
+            TextSpan(
+              text: _time,
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+            TextSpan(
+              text: '  PKT',
+              style: TextStyle(color: Colors.white.withValues(alpha: .6)),
+            ),
+          ],
+        ),
+        style: label(size: 13, color: Colors.white),
+      ),
+    ),
+  );
+}
+
+/// Round hairline button with two bars. On hover it fills white and the
+/// short bar evens out; with [close] the bars turn into an X once shown.
+class _MenuButton extends StatefulWidget {
+  const _MenuButton({required this.onTap, this.close = false});
+  final VoidCallback onTap;
+  final bool close;
+
+  @override
+  State<_MenuButton> createState() => _MenuButtonState();
+}
+
+class _MenuButtonState extends State<_MenuButton> {
+  bool _on = false, _x = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.close) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => mounted ? setState(() => _x = true) : null,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 500);
+    const curve = Curves.easeOutCubic;
+    final ink = _on ? AppColors.night : Colors.white;
+    Widget bar(double top, double width, double turns) => AnimatedPositioned(
+      duration: d,
+      curve: curve,
+      top: top,
+      right: 14,
+      child: AnimatedRotation(
+        turns: turns,
+        duration: d,
+        curve: curve,
+        child: AnimatedContainer(
+          duration: d,
+          curve: curve,
+          width: width,
+          height: 1.5,
+          color: ink,
+        ),
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: widget.close ? 'Close menu' : 'Open menu',
+      child: InkWell(
+        onTap: widget.onTap,
+        onHover: (v) => setState(() => _on = v),
+        onFocusChange: (v) => setState(() => _on = v),
+        customBorder: const CircleBorder(),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        child: AnimatedContainer(
+          duration: d,
+          curve: curve,
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: _on ? Colors.white : Colors.white.withValues(alpha: 0),
+            border: Border.all(color: Colors.white.withValues(alpha: .4)),
+          ),
+          child: Stack(
+            children: [
+              bar(_x ? 23 : 19.5, 20, _x ? .125 : 0),
+              bar(_x ? 23 : 27, _x || _on ? 20 : 12, _x ? -.125 : 0),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _TalkCard extends StatelessWidget {
@@ -422,16 +604,40 @@ class _TalkCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Let's Talk", style: small),
+                    Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF3DDC84),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          "LET'S TALK",
+                          style: label(size: 10, color: Colors.white),
+                        ),
+                      ],
+                    ),
                     const Spacer(),
+                    // One line each: the card is a fixed 84px tall.
                     Text(
-                      'Moiz Rao',
+                      'Flutter Developer',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: body(
                         size: 15,
                         color: Colors.white,
-                      ).copyWith(fontWeight: FontWeight.w700),
+                      ).copyWith(fontWeight: FontWeight.w700, height: 1.2),
                     ),
-                    Text('Software Engineer', style: small),
+                    Text(
+                      'Software Engineer',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: small,
+                    ),
                   ],
                 ),
               ),
@@ -489,10 +695,13 @@ class _AiCard extends StatelessWidget {
                   size: 22,
                 ),
                 const SizedBox(height: 14),
-                Text('WORKING\nWITH AI', style: heavy(28, color: Colors.white)),
+                Text(
+                  'AI SPEED,\nHUMAN CRAFT',
+                  style: heavy(28, color: Colors.white),
+                ),
                 const SizedBox(height: 12),
                 Text(
-                  'A software engineer who uses advanced AI tools to plan, build and test faster.',
+                  'I write and review every line myself, and use AI to plan, test and ship it faster.',
                   style: body(
                     size: 13,
                     color: Colors.white.withValues(alpha: .78),
@@ -501,7 +710,7 @@ class _AiCard extends StatelessWidget {
               ],
             ),
           ),
-          const Caption('AI-assisted', 'Engineering'),
+          const Caption('AI + hand-coded', 'Engineering'),
         ],
       ),
     ),
@@ -535,7 +744,9 @@ class _LiftState extends State<_Lift> {
       onTap: widget.onTap,
       child: AnimatedSlide(
         offset: Offset(0, _hover ? -.03 : 0),
-        duration: const Duration(milliseconds: 400),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 400),
         curve: Curves.easeOutCubic,
         child: widget.child,
       ),
@@ -543,119 +754,204 @@ class _LiftState extends State<_Lift> {
   );
 }
 
-/// Full-screen dark menu with huge links, opened from the hero's menu button.
+/// Dark panel that glides in from the right over a softly blurred page:
+/// numbered links rise in one after another, contact links at the foot.
 void openMenu(BuildContext context) => showGeneralDialog(
   context: context,
   barrierLabel: 'Menu',
   barrierDismissible: true,
+  barrierColor: Colors.black.withValues(alpha: .4),
   transitionDuration: MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
-      : const Duration(milliseconds: 450),
+      : const Duration(milliseconds: 900),
   transitionBuilder: (context, a, _, child) {
-    final t = Curves.easeOutCubic.transform(a.value);
-    return Opacity(
-      opacity: t,
-      child: ImageFiltered(
-        enabled: t < 1,
-        imageFilter: ImageFilter.blur(
-          sigmaX: 12 * (1 - t),
-          sigmaY: 12 * (1 - t),
+    final t = Curves.easeOutQuart.transform(a.value);
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 8 * t, sigmaY: 8 * t),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: FractionalTranslation(
+          translation: Offset(1 - t, 0),
+          child: child,
         ),
-        child: child,
       ),
     );
   },
-  pageBuilder: (menuContext, _, _) {
-    final wide = isWide(menuContext);
+  pageBuilder: (menuContext, a, _) {
+    final width = MediaQuery.sizeOf(menuContext).width;
     void go(String name) {
       Navigator.pop(menuContext);
       goTo(context, name);
     }
 
-    final links = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final name in sections.keys)
-          InkWell(
-            onTap: () => go(name),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      name.toUpperCase(),
-                      style: heavy(
-                        (MediaQuery.sizeOf(menuContext).width * .06).clamp(
-                          40.0,
-                          84.0,
+    return SizedBox(
+      width: width < 600 ? width : 520,
+      height: double.infinity,
+      child: Material(
+        color: const Color(0xFF0B0B0B),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, c) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: c.maxHeight),
+                child: IntrinsicHeight(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(48, 28, 32, 40),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'MENU',
+                              style: label(size: 12, color: Colors.white54),
+                            ),
+                            const Spacer(),
+                            _MenuButton(
+                              close: true,
+                              onTap: () => Navigator.pop(menuContext),
+                            ),
+                          ],
                         ),
-                        color: Colors.white,
-                      ).copyWith(height: 1.05),
+                        const Spacer(),
+                        for (final (i, name) in sections.keys.indexed)
+                          _MenuLink(i, name, a, () => go(name)),
+                        const Spacer(),
+                        Container(height: 1, color: Colors.white12),
+                        const SizedBox(height: 24),
+                        Row(
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF3DDC84),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Available for new projects',
+                              style: body(size: 13, color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        Wrap(
+                          spacing: 28,
+                          runSpacing: 12,
+                          children: [
+                            for (final (text, url) in [
+                              ('Email', 'mailto:$email'),
+                              ('WhatsApp', whatsapp),
+                              ('GitHub', github),
+                              if (isLive(linkedin)) ('LinkedIn', linkedin),
+                            ])
+                              InkWell(
+                                onTap: () => open(url),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                  ),
+                                  child: Text(
+                                    text.toUpperCase(),
+                                    style: label(size: 12, color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                  const Icon(Icons.add, color: Colors.white, size: 26),
-                ],
+                ),
               ),
             ),
           ),
-      ],
-    );
-    final aside = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('GitHub', style: body(size: 12, color: Colors.white60)),
-        InkWell(
-          onTap: () => open(github),
-          child: Text('github.com/MoizRao00', style: body(color: Colors.white)),
-        ),
-        const SizedBox(height: 28),
-        Text('Available for', style: body(size: 12, color: Colors.white60)),
-        Text(
-          'Software engineering and Flutter roles, and freelance projects',
-          style: body(color: Colors.white),
-        ),
-      ],
-    );
-
-    return Material(
-      color: const Color(0xFF0B0B0B),
-      child: SafeArea(
-        child: Stack(
-          children: [
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                MediaQuery.sizeOf(menuContext).width * .06,
-                96,
-                40,
-                48,
-              ),
-              child: wide
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: links),
-                        SizedBox(width: 320, child: aside),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [links, const SizedBox(height: 48), aside],
-                    ),
-            ),
-            Positioned(
-              right: 24,
-              top: 12,
-              child: IconButton(
-                tooltip: 'Close menu',
-                color: Colors.white,
-                icon: const Icon(Icons.close, size: 28),
-                onPressed: () => Navigator.pop(menuContext),
-              ),
-            ),
-          ],
         ),
       ),
     );
   },
 );
+
+/// One numbered menu link. It rises in with the panel, a beat after the one
+/// above it, and glides right and turns orange on hover.
+class _MenuLink extends StatefulWidget {
+  const _MenuLink(this.index, this.name, this.entrance, this.onTap);
+  final int index;
+  final String name;
+  final Animation<double> entrance;
+  final VoidCallback onTap;
+
+  @override
+  State<_MenuLink> createState() => _MenuLinkState();
+}
+
+class _MenuLinkState extends State<_MenuLink> {
+  bool _on = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = (MediaQuery.sizeOf(context).width * .05).clamp(40.0, 60.0);
+    return AnimatedBuilder(
+      animation: widget.entrance,
+      builder: (context, child) {
+        final e = Curves.easeOutQuart.transform(
+          ((widget.entrance.value - .2 - widget.index * .08) / .5).clamp(
+            0.0,
+            1.0,
+          ),
+        );
+        return Opacity(
+          opacity: e,
+          child: Transform.translate(
+            offset: Offset(0, 28 * (1 - e)),
+            child: child,
+          ),
+        );
+      },
+      child: InkWell(
+        onTap: widget.onTap,
+        onHover: (v) => setState(() => _on = v),
+        onFocusChange: (v) => setState(() => _on = v),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: _on ? 1 : 0),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 500),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, _) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    '0${widget.index + 1}',
+                    style: label(
+                      size: 12,
+                      color: Color.lerp(Colors.white38, AppColors.orange, t)!,
+                    ),
+                  ),
+                ),
+                Transform.translate(
+                  offset: Offset(14 * t, 0),
+                  child: Text(
+                    widget.name.toUpperCase(),
+                    style: heavy(
+                      size,
+                      color: Color.lerp(Colors.white, AppColors.orange, t)!,
+                    ).copyWith(height: 1.1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,5 +1,5 @@
 name: moiz_dev_portfolio
-description: "A new Flutter project."
+description: "Moiz Rao's portfolio: Flutter developer and software engineer."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -10,7 +10,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
   google_fonts: ^6.2.1
   flutter_svg:
   url_launcher: ^6.3.3

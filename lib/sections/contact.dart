@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../links.dart';
 import '../theme.dart';
@@ -28,12 +30,36 @@ class Contact extends StatelessWidget {
             style: body(size: 14, color: Colors.white.withValues(alpha: .78)),
           ),
         ),
+        const SizedBox(height: 32),
+        for (final (icon, text, url) in [
+          (Icons.mail_outline, 'Email', 'mailto:$email'),
+          (Icons.call_outlined, 'Phone', 'tel:$phone'),
+          (Icons.chat_outlined, 'WhatsApp', whatsapp),
+          if (isLive(linkedin)) (Icons.work_outline, 'LinkedIn', linkedin),
+        ])
+          InkWell(
+            // Desktops usually have nothing that answers tel: links.
+            onTap: url.startsWith('tel:') && !_phoneOs
+                ? () => _note(context, 'Call or text me on $phone', phone)
+                : () => open(url),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 18, color: AppColors.orange),
+                  const SizedBox(width: 12),
+                  Text(text, style: body(size: 15, color: Colors.white)),
+                ],
+              ),
+            ),
+          ),
       ],
     );
     final card = Container(
       color: Colors.white,
       padding: const EdgeInsets.all(28),
-      child: isLive(email) ? const _MailForm() : const _GitHubCard(),
+      child: const _MailForm(),
     );
     return Section(
       child: Reveal(
@@ -78,6 +104,24 @@ class Contact extends StatelessWidget {
   }
 }
 
+final _phoneOs = [
+  TargetPlatform.android,
+  TargetPlatform.iOS,
+].contains(defaultTargetPlatform);
+
+/// Snackbar with [text] and a button that copies [copy].
+void _note(BuildContext context, String text, String copy) =>
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: 'Copy',
+          onPressed: () => Clipboard.setData(ClipboardData(text: copy)),
+        ),
+      ),
+    );
+
 class _Glow extends StatelessWidget {
   const _Glow(this.center, this.color);
   final Alignment center;
@@ -92,33 +136,6 @@ class _Glow extends StatelessWidget {
         colors: [color, color.withValues(alpha: 0)],
       ),
     ),
-  );
-}
-
-/// Shown until a contact email is set in links.dart.
-class _GitHubCard extends StatelessWidget {
-  const _GitHubCard();
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        'Moiz Rao',
-        style: body(
-          size: 18,
-          color: AppColors.ink,
-        ).copyWith(fontWeight: FontWeight.w700),
-      ),
-      Text('Ready to start your app?', style: body(size: 13)),
-      const SizedBox(height: 20),
-      Text(
-        'The quickest way to reach me right now is GitHub.',
-        style: body(color: AppColors.ink),
-      ),
-      const SizedBox(height: 24),
-      _DarkButton('Open GitHub', () => open(github)),
-    ],
   );
 }
 
@@ -159,13 +176,12 @@ class _MailFormState extends State<_MailForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Moiz Rao',
+          'Ready to start your app?',
           style: body(
             size: 18,
             color: AppColors.ink,
           ).copyWith(fontWeight: FontWeight.w700),
         ),
-        Text('Ready to start your app?', style: body(size: 13)),
         const SizedBox(height: 16),
         TextFormField(
           controller: _name,
@@ -184,13 +200,12 @@ class _MailFormState extends State<_MailForm> {
         const SizedBox(height: 16),
         _DarkButton('Send message', () {
           if (!_form.currentState!.validate()) return;
-          open(
-            Uri(
-              scheme: 'mailto',
-              path: email,
-              query:
-                  'subject=${Uri.encodeComponent('Project from ${_name.text.trim()}')}&body=${Uri.encodeComponent(_message.text.trim())}',
-            ).toString(),
+          open(mailto(_name.text.trim(), _message.text.trim()));
+          // A browser can't tell if a mail app opened, so always offer the address.
+          _note(
+            context,
+            'Opening your email app. If nothing opens, write to $email',
+            email,
           );
         }),
       ],
@@ -284,7 +299,12 @@ class Footer extends StatelessWidget {
           for (final name in sections.keys) (name, () => goTo(context, name)),
         ]),
         const SizedBox(width: 72),
-        column('Elsewhere', [('GitHub', () => open(github))]),
+        column('Elsewhere', [
+          ('GitHub', () => open(github)),
+          if (isLive(linkedin)) ('LinkedIn', () => open(linkedin)),
+          ('WhatsApp', () => open(whatsapp)),
+          ('Email', () => open('mailto:$email')),
+        ]),
       ],
     );
     return Column(
