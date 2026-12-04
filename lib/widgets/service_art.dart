@@ -127,20 +127,35 @@ Widget _small(String text, {Color color = AppColors.ink, double size = 11}) =>
       style: label(size: size, color: color).copyWith(height: 1.2),
     );
 
+/// One app screen as a frameless floating card: rounded corners, a thin
+/// light edge and a soft shadow, no phone bezel.
 Widget appPhone(String shot, double turns) => RotationTransition(
   turns: AlwaysStoppedAnimation(turns),
   child: Container(
     width: 128,
-    height: 278,
-    padding: const EdgeInsets.all(5),
+    foregroundDecoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: Colors.white.withValues(alpha: .7)),
+    ),
     decoration: BoxDecoration(
-      color: AppColors.night,
-      borderRadius: BorderRadius.circular(24),
-      boxShadow: _shadow,
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x2E000000),
+          blurRadius: 48,
+          offset: Offset(0, 24),
+        ),
+        BoxShadow(
+          color: Color(0x14000000),
+          blurRadius: 6,
+          offset: Offset(0, 2),
+        ),
+      ],
     ),
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(19),
-      child: Image.asset(shot, fit: BoxFit.cover),
+      borderRadius: BorderRadius.circular(16),
+      // Full width, natural height: the whole screenshot shows, nothing cropped.
+      child: Image.asset(shot, fit: BoxFit.fitWidth),
     ),
   ),
 );

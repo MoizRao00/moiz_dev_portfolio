@@ -9,7 +9,11 @@ void main() {
   setUp(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   // Lays out the whole page at desktop and phone widths; any overflow fails the test.
-  for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+  for (final size in [
+    const Size(2560, 1440),
+    const Size(1440, 900),
+    const Size(390, 844),
+  ]) {
     testWidgets('home renders at ${size.width.toInt()}px', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;

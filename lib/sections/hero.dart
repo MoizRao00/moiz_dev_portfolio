@@ -10,7 +10,9 @@ import '../links.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 
-const _photo = 'assets/images/moiz_me.png';
+const _photo = 'assets/images/moiz_avatar.png';
+// Cut out of its orange studio backdrop, so the ghost name shows behind it.
+const _heroPhoto = 'assets/images/moiz_hero.png';
 
 /// Hero intro, one entry per word; words starting with * are the bold phrase.
 const _introWords = [
@@ -64,7 +66,7 @@ class _HeroSectionState extends State<HeroSection>
     } else if (_intro.isDismissed) {
       // Wait for the photo and fonts, or a slow first load plays the intro to an empty page.
       Future.wait([
-            precacheImage(const AssetImage(_photo), context),
+            precacheImage(const AssetImage(_heroPhoto), context),
             GoogleFonts.pendingFonts(),
           ])
           // Never wait more than 3s, so a slow font server can't leave the hero blank.
@@ -129,7 +131,10 @@ class _HeroSectionState extends State<HeroSection>
     final w = MediaQuery.sizeOf(context).width;
     final wide = w >= 900;
     final gutter = w * .06;
-    final photoW = wide ? min(900.0, w * .62) : w * .96;
+    // Desktop pins a zoomed photo to the top centre and fades it out before the
+    // shoulders; phones keep it at the bottom so the name stays readable.
+    final photoW = wide ? min(1300.0, w * .8) : w * 1.4;
+    final fadeEarly = wide ? .2 : 0.0;
     final nameSize = wide ? min(w * .14, 200.0) : w * .26;
     const white = Colors.white;
 
@@ -167,8 +172,9 @@ class _HeroSectionState extends State<HeroSection>
               ),
             ),
             Positioned(
-              left: (w - photoW) / 2 + (wide ? photoW * .06 : 0),
-              bottom: 0,
+              left: (w - photoW) / 2,
+              top: wide ? 0 : null,
+              bottom: wide ? null : 0,
               width: photoW,
               child: _enter(
                 .46,
@@ -176,14 +182,14 @@ class _HeroSectionState extends State<HeroSection>
                 slide: const Offset(0, .03),
                 ShaderMask(
                   blendMode: BlendMode.dstIn,
-                  shaderCallback: (r) => const LinearGradient(
+                  shaderCallback: (r) => LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.black, Colors.transparent],
-                    stops: [.64, .96],
+                    colors: const [Colors.black, Colors.transparent],
+                    stops: [.75 - fadeEarly, .98 - fadeEarly],
                   ).createShader(r),
                   child: _Parallax(
-                    child: Image.asset(_photo, semanticLabel: 'Moiz Rao'),
+                    child: Image.asset(_heroPhoto, semanticLabel: 'Moiz Rao'),
                   ),
                 ),
               ),
@@ -191,39 +197,62 @@ class _HeroSectionState extends State<HeroSection>
             Positioned(
               left: gutter,
               top: wide ? 150 : 96,
-              width: 340,
-              child: Semantics(
-                label: _introWords.join(' ').replaceAll('*', ''),
-                child: ExcludeSemantics(
-                  // Word by word, each a beat after the last; the key phrase
-                  // (marked *) in bold full white.
-                  child: Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final (i, w) in _introWords.indexed)
-                        _enter(
-                          .5 + i * .025,
-                          min(1, .8 + i * .025),
+              width: wide ? 360 : 320,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Phones skip the label: the name sits right under the intro.
+                  if (wide) ...[
+                    _enter(
+                      .45,
+                      .8,
+                      Row(
+                        children: [
+                          Container(width: 28, height: 1.5, color: white),
+                          const SizedBox(width: 12),
                           Text(
-                            w.replaceAll('*', ''),
-                            style:
-                                body(
-                                  size: wide ? 20 : 17,
-                                  color: w.startsWith('*')
-                                      ? white
-                                      : white.withValues(alpha: .8),
-                                ).copyWith(
-                                  height: 1.35,
-                                  letterSpacing: -.3,
-                                  fontWeight: w.startsWith('*')
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                ),
+                            'FLUTTER DEVELOPER',
+                            style: label(size: 11, color: white),
                           ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+                  Semantics(
+                    label: _introWords.join(' ').replaceAll('*', ''),
+                    child: ExcludeSemantics(
+                      // Word by word, each a beat after the last; the key phrase
+                      // (marked *) in bold full white.
+                      child: Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final (i, w) in _introWords.indexed)
+                            _enter(
+                              .5 + i * .025,
+                              min(1, .8 + i * .025),
+                              Text(
+                                w.replaceAll('*', ''),
+                                style:
+                                    body(
+                                      size: wide ? 22 : 17,
+                                      color: w.startsWith('*')
+                                          ? white
+                                          : white.withValues(alpha: .72),
+                                    ).copyWith(
+                                      height: 1.35,
+                                      letterSpacing: -.3,
+                                      fontWeight: w.startsWith('*')
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
             Positioned(

@@ -22,7 +22,7 @@ void goTo(BuildContext context, String name) => Scrollable.ensureVisible(
 
 bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 900;
 
-/// Centres content at 1440px with the page gutters.
+/// Full-width content with the page gutters.
 class Section extends StatelessWidget {
   const Section({
     super.key,
@@ -35,15 +35,11 @@ class Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = MediaQuery.sizeOf(context).width < 600 ? 20.0 : 40.0;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1440),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(side, top, side, bottom),
-          child: child,
-        ),
-      ),
+    // Same gutter as the hero, so every section lines up with it.
+    final side = MediaQuery.sizeOf(context).width * .06;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(side, top, side, bottom),
+      child: child,
     );
   }
 }

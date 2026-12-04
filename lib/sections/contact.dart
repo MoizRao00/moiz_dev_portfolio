@@ -239,67 +239,80 @@ class Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
-    Widget column(String title, List<(String, VoidCallback)> items) => Column(
+    Widget column(
+      String title,
+      List<(String, VoidCallback)> items, {
+      bool out = false,
+    }) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: body(size: 12, color: AppColors.body)),
-        const SizedBox(height: 14),
-        for (final (text, onTap) in items)
-          InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Text(text, style: body(size: 14, color: AppColors.ink)),
-            ),
-          ),
+        Row(
+          children: [
+            const Dot(),
+            const SizedBox(width: 8),
+            Text(title, style: label(size: 11, color: AppColors.body)),
+          ],
+        ),
+        const SizedBox(height: 18),
+        for (final (text, onTap) in items) _FooterLink(text, onTap, out: out),
       ],
     );
     final about = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: const BoxConstraints(maxWidth: 680),
           child: Text.rich(
             TextSpan(
               children: [
-                const TextSpan(
-                  text:
-                      'Software engineer using AI to build fast, clean Flutter apps that ',
-                ),
                 TextSpan(
-                  text: 'people actually use',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  text:
+                      'Software engineer using AI to build fast,${isWide(context) ? '\n' : ' '}clean Flutter apps that ',
                 ),
-                const TextSpan(text: '.'),
+                const TextSpan(
+                  text: 'people actually use.',
+                  style: TextStyle(color: AppColors.orange),
+                ),
               ],
             ),
-            style: body(
-              size: 22,
-              color: AppColors.ink,
-            ).copyWith(height: 1.35, fontWeight: FontWeight.w500),
+            style: body(size: isWide(context) ? 30 : 24, color: AppColors.ink)
+                .copyWith(
+                  height: 1.25,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -.5,
+                ),
           ),
         ),
         const SizedBox(height: 28),
-        InkWell(
-          onTap: () => open(github),
-          child: Text(
-            'github.com/MoizRao00',
-            style: body(
-              size: 16,
-              color: AppColors.ink,
-            ).copyWith(fontWeight: FontWeight.w600),
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: const BoxDecoration(
+                color: Color(0xFF3DDC84),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text('Available for new projects', style: body(size: 14)),
+            ),
+          ],
         ),
+        const SizedBox(height: 8),
+        _FooterLink('github.com/MoizRao00', () => open(github), out: true),
       ],
     );
     final nav = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        column('Navigation', [
+        column('NAVIGATION', [
           for (final name in sections.keys) (name, () => goTo(context, name)),
         ]),
-        const SizedBox(width: 72),
-        column('Elsewhere', [
+        SizedBox(width: isWide(context) ? 88 : 32),
+        column('ELSEWHERE', out: true, [
           ('GitHub', () => open(github)),
           if (isLive(linkedin)) ('LinkedIn', () => open(linkedin)),
           ('WhatsApp', () => open(whatsapp)),
@@ -311,7 +324,7 @@ class Footer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Section(
-          top: 140,
+          top: 80,
           child: isWide(context)
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,6 +366,65 @@ class Footer extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Footer link: on hover or focus it turns orange and nudges right.
+/// [out] adds an arrow for links that leave the site.
+class _FooterLink extends StatefulWidget {
+  const _FooterLink(this.text, this.onTap, {this.out = false});
+  final String text;
+  final VoidCallback onTap;
+  final bool out;
+
+  @override
+  State<_FooterLink> createState() => _FooterLinkState();
+}
+
+class _FooterLinkState extends State<_FooterLink> {
+  bool _on = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 300);
+    final color = _on ? AppColors.orange : AppColors.ink;
+    return InkWell(
+      onTap: widget.onTap,
+      onFocusChange: (v) => setState(() => _on = v),
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      // onHover, not onEnter: content scrolling under a still pointer
+      // must not light links up.
+      child: MouseRegion(
+        onHover: (_) => _on ? null : setState(() => _on = true),
+        onExit: (_) => setState(() => _on = false),
+        child: AnimatedPadding(
+          duration: d,
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.fromLTRB(_on ? 8 : 0, 6, 0, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: AnimatedDefaultTextStyle(
+                  duration: d,
+                  style: body(
+                    size: 18,
+                    color: color,
+                  ).copyWith(fontWeight: FontWeight.w600),
+                  child: Text(widget.text),
+                ),
+              ),
+              if (widget.out) ...[
+                const SizedBox(width: 6),
+                Icon(Icons.north_east, size: 14, color: color),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
